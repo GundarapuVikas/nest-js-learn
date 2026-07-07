@@ -26,10 +26,11 @@ export class UsersController {
     return this.usersService.getAllUsers();
   }
 
-  @Post()
-  createUser(@Body() user: CreateUserDto) {
-    return this.usersService.createUser(user);
-  }
+  // User will be created with auth/signup endpoint now.
+  // @Post()
+  // createUser(@Body() user: CreateUserDto) {
+  //   return this.usersService.createUser(user);
+  // }
 
   @Delete(':id')
   deleteUser(@Param('id', ParseIntPipe) id: number) {

@@ -1,7 +1,15 @@
-import { forwardRef, Inject, Injectable } from '@nestjs/common';
+import {
+  forwardRef,
+  Inject,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import * as config from '@nestjs/config';
 import { UsersService } from 'src/users/users.service';
 import authConfig from './config/auth.config';
+import { CreateUserDto } from 'src/users/dtos/create-user.dto';
+import { LoginDto } from './dto/login.dto';
+import { HashingProvider } from './provider/hashing.provider';
 
 @Injectable()
 export class AuthService {
@@ -11,20 +19,35 @@ export class AuthService {
 
     @Inject(authConfig.KEY)
     private readonly authConfiguration: config.ConfigType<typeof authConfig>,
+
+    private readonly hashingProvider: HashingProvider,
   ) {}
 
   isAuthenticated: boolean = false;
 
-  login(email: string, password: string) {
-    // const user = this.usersService
-    //   .getAllUsers()
-    //   .find((user) => user.email === email && user.password === password);
-    // if (!user) {
-    //   return { message: 'Invalid email or password' };
-    // }
-    // this.isAuthenticated = true;
-    // return { message: 'Login successful', user };
+  public async login(loginDto: LoginDto) {
+    // Find the user with username
+    const user = await this.usersService.findUserByUsername(loginDto.username);
 
-    return 'This is a login service, we can login by email and password, but we need to implement it in the controller and service';
+    // If user is available, compare the password with the hashed password stored in the database
+    let isEqual = false;
+    isEqual = await this.hashingProvider.comparePassword(
+      loginDto.password,
+      user.password,
+    );
+
+    if (!isEqual) {
+      throw new UnauthorizedException('Invalid username or password');
+    }
+
+    return {
+      data: user,
+      success: true,
+      message: 'User logged in successfully',
+    };
+  }
+
+  public async signup(createUserDto: CreateUserDto) {
+    return await this.usersService.createUser(createUserDto);
   }
 }

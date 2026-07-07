@@ -1,5 +1,5 @@
 /* eslint-disable prettier/prettier */
-import { BadRequestException, forwardRef, HttpException, HttpStatus, Inject, Injectable, RequestTimeoutException } from '@nestjs/common';
+import { BadRequestException, forwardRef, HttpException, HttpStatus, Inject, Injectable, RequestTimeoutException, UnauthorizedException } from '@nestjs/common';
 import { CreateUserDto } from './dtos/create-user.dto';
 // import { UpdateUserDto } from './dtos/update-user.dto';
 import { AuthService } from 'src/auth/auth.service';
@@ -8,6 +8,7 @@ import { Repository } from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Profile } from 'src/profile/profile.entity';
 import { ConfigService } from '@nestjs/config';
+import { HashingProvider } from '../auth/provider/hashing.provider';
 
 @Injectable()
 export class UsersService {
@@ -20,6 +21,9 @@ export class UsersService {
     private readonly profileRepository: Repository<Profile>,
 
     private readonly configService: ConfigService,
+
+    @Inject(forwardRef(() => HashingProvider))
+    private readonly hashingProvider: HashingProvider
   ) {}
 
   async getAllUsers() {
@@ -84,7 +88,7 @@ export class UsersService {
         });
       }
       userDto.profile = userDto.profile ?? {};
-      const user = this.userRepository.create(userDto as any);
+      const user = this.userRepository.create({ ...userDto, password: await this.hashingProvider.hashPassword(userDto.password) } as any);
       return await this.userRepository.save(user);
     }catch(error){
       if(error.code === "ECONNREFUSED"){
@@ -114,6 +118,22 @@ export class UsersService {
       description: `The user with ID ${id} was not found in the database. Please check the ID and try again.`,
     });
 
+    return user;
+  }
+
+  public async findUserByUsername(username: string) {
+    let user: User | null = null;
+    try {
+      user = await this.userRepository.findOneBy({ username });
+    } catch (error) {
+      throw new RequestTimeoutException(error, {
+        description: "User with given username could not be found!"
+      });
+    }
+
+    if (!user) {
+      throw new UnauthorizedException(`User with username ${username} does not exist.`);
+    }
     return user;
   }
 
